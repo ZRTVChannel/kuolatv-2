@@ -35,6 +35,9 @@ jobs:
       - name: Setup Gradle & Cache
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Hapus Sisa Template Compose yang Error
+        run: rm -rf app/src/main/java/com/example/ui/theme
+
       - name: Buat debug.keystore Otomatis Jika Belum Ada
         run: |
           if [ ! -f debug.keystore ]; then
