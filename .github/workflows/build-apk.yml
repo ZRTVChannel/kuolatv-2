@@ -1,0 +1,63 @@
+name: Build KUOLA TV APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Nama Tag Release (contoh: v1.0.1). Kosongkan untuk otomatis."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Kode
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle & Cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Beri Izin Eksekusi gradlew
+        run: chmod +x ./gradlew
+
+      - name: Build Debug APK (Langsung Bisa Diinstal di STB)
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Siapkan File kuolatv.apk
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk kuolatv.apk
+          ls -lh kuolatv.apk
+
+      - name: Upload APK ke Actions Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kuolatv-apk
+          path: kuolatv.apk
+          retention-days: 30
+
+      - name: Buat GitHub Release (Link Direct Download APK)
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || (inputs.release_tag != '' && inputs.release_tag || format('v1.0.{0}', github.run_number)) }}
+          name: "KUOLA TV ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || (inputs.release_tag != '' && inputs.release_tag || format('v1.0.{0}', github.run_number)) }}"
+          generate_release_notes: true
+          files: kuolatv.apk
