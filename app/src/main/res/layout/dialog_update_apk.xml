@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_osd_info_program"
+    android:orientation="vertical"
+    android:padding="26dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="@drawable/bg_status_pill"
+            android:contentDescription="Update APK"
+            android:padding="9dp"
+            android:src="@drawable/ic_update_download" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_update_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/space_grotesk"
+                android:text="Pembaruan Aplikasi Tersedia"
+                android:textColor="@color/kuola_text_primary"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_update_version"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFamily="@font/jetbrains_mono"
+                android:textColor="@color/kuola_cyan"
+                android:textSize="12sp"
+                tools:text="Versi Baru: v1.1.0 (Wajib)" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tv_update_message"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:fontFamily="@font/plus_jakarta_sans"
+        android:lineSpacingExtra="4dp"
+        android:textColor="@color/kuola_text_secondary"
+        android:textSize="14sp"
+        tools:text="Pembaruan membawa peningkatan stabilitas Media3 &amp; dukungan DRM terbaru." />
+
+    <!-- Progress Unduhan APK -->
+    <LinearLayout
+        android:id="@+id/layout_update_progress"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <ProgressBar
+            android:id="@+id/progress_update_apk"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="8dp"
+            android:max="100"
+            android:progress="0"
+            android:progressDrawable="@drawable/progress_kuola_cyan" />
+
+        <TextView
+            android:id="@+id/tv_update_progress_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:fontFamily="@font/jetbrains_mono"
+            android:text="Mengunduh APK... 0%"
+            android:textColor="@color/kuola_cyan"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="22dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btn_update_now"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="10dp"
+            android:layout_weight="1"
+            android:background="@drawable/selector_focus_button_pill"
+            android:focusable="true"
+            android:fontFamily="@font/space_grotesk"
+            android:nextFocusRight="@id/btn_update_secondary"
+            android:text="Update Sekarang"
+            android:textColor="@color/white" />
+
+        <Button
+            android:id="@+id/btn_update_secondary"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:background="@drawable/selector_focus_button_pill"
+            android:focusable="true"
+            android:fontFamily="@font/space_grotesk"
+            android:nextFocusLeft="@id/btn_update_now"
+            android:text="Nanti"
+            android:textColor="@color/kuola_cyan" />
+    </LinearLayout>
+
+</LinearLayout>

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_osd_info_program"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:padding="28dp">
+
+    <ImageView
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:contentDescription="Maintenance Mode"
+        android:src="@drawable/ic_maintenance" />
+
+    <TextView
+        android:id="@+id/tv_maintenance_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:fontFamily="@font/space_grotesk"
+        android:gravity="center"
+        android:text="Pemeliharaan Server"
+        android:textColor="@color/kuola_text_primary"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tv_maintenance_message"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:fontFamily="@font/plus_jakarta_sans"
+        android:gravity="center"
+        android:lineSpacingExtra="4dp"
+        android:textColor="@color/kuola_text_secondary"
+        android:textSize="14sp"
+        tools:text="Server KUOLA TV sedang dalam pemeliharaan berkala." />
+
+    <TextView
+        android:id="@+id/tv_maintenance_eta"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_status_pill"
+        android:fontFamily="@font/jetbrains_mono"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="6dp"
+        android:textColor="@color/kuola_orange"
+        android:textSize="12sp"
+        tools:text="Estimasi Selesai: 15 Menit" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="22dp"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btn_maintenance_retry"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="10dp"
+            android:layout_weight="1"
+            android:background="@drawable/selector_focus_button_pill"
+            android:focusable="true"
+            android:fontFamily="@font/space_grotesk"
+            android:nextFocusRight="@id/btn_maintenance_settings"
+            android:text="Periksa Ulang"
+            android:textColor="@color/white" />
+
+        <Button
+            android:id="@+id/btn_maintenance_settings"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:background="@drawable/selector_focus_button_pill"
+            android:focusable="true"
+            android:fontFamily="@font/space_grotesk"
+            android:nextFocusLeft="@id/btn_maintenance_retry"
+            android:text="Pengaturan"
+            android:textColor="@color/kuola_cyan" />
+    </LinearLayout>
+
+</LinearLayout>

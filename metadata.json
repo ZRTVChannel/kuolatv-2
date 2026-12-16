@@ -1,0 +1,6 @@
+{
+  "name": "KUOLA TV",
+  "description": "IPTV Launcher dan IPTV Player untuk Android TV Box, Smart TV, Tablet, dan Smartphone.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

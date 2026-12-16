@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/webview_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/kuola_bg">
+
+    <WebView
+        android:id="@+id/webview_iptv_manager"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:focusable="true"
+        android:focusableInTouchMode="true" />
+
+    <ProgressBar
+        android:id="@+id/progress_webview_top"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_gravity="top"
+        android:max="100"
+        android:progress="0"
+        android:progressDrawable="@drawable/progress_kuola_cyan"
+        android:visibility="gone" />
+
+    <!-- Loading Overlay -->
+    <LinearLayout
+        android:id="@+id/layout_webview_loading"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/kuola_bg"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="24dp"
+        android:visibility="visible">
+
+        <ImageView
+            android:layout_width="84dp"
+            android:layout_height="84dp"
+            android:contentDescription="@string/cd_kuola_logo"
+            android:src="@drawable/kuola_logo_emblem" />
+
+        <ProgressBar
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginTop="18dp"
+            android:indeterminateTint="@color/kuola_cyan" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:fontFamily="@font/plus_jakarta_sans"
+            android:text="@string/webview_loading"
+            android:textColor="@color/kuola_text_secondary"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <!-- Error Overlay -->
+    <LinearLayout
+        android:id="@+id/layout_webview_error"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/kuola_bg"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="32dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/space_grotesk"
+            android:text="@string/webview_error_title"
+            android:textColor="@color/kuola_text_primary"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_webview_error_detail"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:fontFamily="@font/plus_jakarta_sans"
+            android:gravity="center"
+            android:textColor="@color/kuola_text_secondary"
+            android:textSize="14sp" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_webview_retry"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_marginEnd="12dp"
+                android:background="@drawable/selector_focus_button_pill"
+                android:focusable="true"
+                android:fontFamily="@font/space_grotesk"
+                android:paddingHorizontal="24dp"
+                android:text="@string/webview_retry"
+                android:textColor="@color/white" />
+
+            <Button
+                android:id="@+id/btn_webview_back_launcher"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:background="@drawable/selector_focus_button_pill"
+                android:focusable="true"
+                android:fontFamily="@font/space_grotesk"
+                android:paddingHorizontal="24dp"
+                android:text="@string/webview_back_launcher"
+                android:textColor="@color/kuola_text_primary" />
+        </LinearLayout>
+    </LinearLayout>
+
+</FrameLayout>

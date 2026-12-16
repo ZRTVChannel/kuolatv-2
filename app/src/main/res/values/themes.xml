@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.KuolaTV" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/kuola_cyan</item>
+        <item name="colorOnPrimary">@color/kuola_bg</item>
+        <item name="colorSecondary">@color/kuola_purple</item>
+        <item name="colorTertiary">@color/kuola_orange</item>
+        <item name="android:windowBackground">@color/kuola_bg</item>
+        <item name="android:colorBackground">@color/kuola_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.KuolaTV.Splash" parent="Theme.KuolaTV">
+        <item name="android:windowBackground">@color/kuola_bg</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+
+    <style name="Theme.KuolaTV.Player" parent="Theme.KuolaTV">
+        <item name="android:windowBackground">@color/black</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+
+    <style name="Theme.MyApplication" parent="Theme.KuolaTV" />
+</resources>
