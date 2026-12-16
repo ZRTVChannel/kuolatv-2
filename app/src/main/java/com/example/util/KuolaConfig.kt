@@ -1,11 +1,10 @@
 package com.example.util
 
 import android.content.Context
+import com.example.TlsHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.util.concurrent.TimeUnit
 
 object KuolaConfig {
     const val MANAGER_URL = "https://streamdreamtv.serv00.net/mans/index.php"
@@ -36,10 +35,7 @@ object KuolaConfig {
     const val EXTRA_CHANNEL_DATA = "extra_channel_data"
 
     private val httpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(6, TimeUnit.SECONDS)
-            .readTimeout(6, TimeUnit.SECONDS)
-            .build()
+        TlsHelper.createOkHttpClient(connectTimeoutSec = 6, readTimeoutSec = 6)
     }
 
     private fun prefs(context: Context) =
@@ -112,7 +108,7 @@ object KuolaConfig {
                 .get()
                 .build()
             httpClient.newCall(request).execute().use { response ->
-                val code = response.code
+                val code = response.code()
                 if (code in 200..399) {
                     true to "Online (HTTP $code)"
                 } else {

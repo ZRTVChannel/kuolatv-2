@@ -38,6 +38,7 @@
     </queries>
 
     <application
+        android:name=".KuolaApplication"
         android:allowBackup="true"
         android:banner="@drawable/tv_banner"
         android:dataExtractionRules="@xml/data_extraction_rules"

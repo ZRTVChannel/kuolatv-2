@@ -3,6 +3,7 @@ package com.example
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import com.example.model.ChannelData
 import com.example.util.KuolaConfig
@@ -20,9 +21,12 @@ object OttNavigatorHelper {
 
     fun launchOttApp(context: Context): Boolean {
         val pm = context.packageManager
-        val intent = pm.getLeanbackLaunchIntentForPackage(KuolaConfig.OTT_NAVIGATOR_PACKAGE)
-            ?: pm.getLaunchIntentForPackage(KuolaConfig.OTT_NAVIGATOR_PACKAGE)
-            ?: return false
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            pm.getLeanbackLaunchIntentForPackage(KuolaConfig.OTT_NAVIGATOR_PACKAGE)
+                ?: pm.getLaunchIntentForPackage(KuolaConfig.OTT_NAVIGATOR_PACKAGE)
+        } else {
+            pm.getLaunchIntentForPackage(KuolaConfig.OTT_NAVIGATOR_PACKAGE)
+        } ?: return false
 
         return try {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

@@ -1,5 +1,6 @@
 package com.example
 
+import android.os.Build
 import android.util.Base64
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -60,6 +61,7 @@ object DrmHelper {
     }
 
     fun isInlineClearKey(channel: ChannelData): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         if (channel.drmType.lowercase() != "clearkey") return false
         val license = channel.drmLicenseUrl.trim()
         if (license.isEmpty()) return false
@@ -68,6 +70,7 @@ object DrmHelper {
     }
 
     fun buildInlineClearKeySessionManagerProvider(licenseSpec: String): DrmSessionManagerProvider? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
         val jwkBytes = parseClearKeyToJwk(licenseSpec) ?: return null
         return DrmSessionManagerProvider {
             DefaultDrmSessionManager.Builder()
@@ -85,18 +88,20 @@ object DrmHelper {
             builder.setMimeType(mimeType)
         }
 
-        val drmUuid = getDrmUuid(channel.drmType)
-        if (drmUuid != null && !isInlineClearKey(channel)) {
-            val drmBuilder = MediaItem.DrmConfiguration.Builder(drmUuid)
-                .setMultiSession(true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR2) {
+            val drmUuid = getDrmUuid(channel.drmType)
+            if (drmUuid != null && !isInlineClearKey(channel)) {
+                val drmBuilder = MediaItem.DrmConfiguration.Builder(drmUuid)
+                    .setMultiSession(true)
 
-            if (channel.drmLicenseUrl.isNotBlank()) {
-                drmBuilder.setLicenseUri(channel.drmLicenseUrl)
+                if (channel.drmLicenseUrl.isNotBlank()) {
+                    drmBuilder.setLicenseUri(channel.drmLicenseUrl)
+                }
+                if (channel.headers.isNotEmpty()) {
+                    drmBuilder.setLicenseRequestHeaders(channel.headers)
+                }
+                builder.setDrmConfiguration(drmBuilder.build())
             }
-            if (channel.headers.isNotEmpty()) {
-                drmBuilder.setLicenseRequestHeaders(channel.headers)
-            }
-            builder.setDrmConfiguration(drmBuilder.build())
         }
 
         return builder.build()

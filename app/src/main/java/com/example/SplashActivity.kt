@@ -2,16 +2,15 @@ package com.example
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.webkit.CookieManager
+import android.webkit.CookieSyncManager
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.util.KuolaConfig
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +48,10 @@ class SplashActivity : AppCompatActivity() {
             val configDeferred = async { AppConfigHelper.fetchAppConfig() }
             val networkDeferred = async(Dispatchers.IO) {
                 try {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
+                        @Suppress("DEPRECATION")
+                        CookieSyncManager.createInstance(applicationContext)
+                    }
                     CookieManager.getInstance().setAcceptCookie(true)
                 } catch (_: Exception) {
                 }
@@ -94,10 +97,6 @@ class SplashActivity : AppCompatActivity() {
     }
 
     private fun hideSystemBars() {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        val controller = WindowInsetsControllerCompat(window, window.decorView)
-        controller.hide(WindowInsetsCompat.Type.systemBars())
-        controller.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        SystemUiCompat.hideSystemBars(window)
     }
 }

@@ -19,10 +19,9 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
@@ -36,20 +35,17 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import coil.load
 import com.example.model.ChannelData
 import com.example.util.KuolaConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 @OptIn(UnstableApi::class)
 class PlayerActivity : AppCompatActivity() {
@@ -101,11 +97,11 @@ class PlayerActivity : AppCompatActivity() {
     private var lastEpgFetchMs = 0L
 
     private val epgClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(5, TimeUnit.SECONDS)
-            .callTimeout(6, TimeUnit.SECONDS)
-            .build()
+        TlsHelper.createOkHttpClient(
+            connectTimeoutSec = 5,
+            readTimeoutSec = 5,
+            callTimeoutSec = 6
+        )
     }
 
     private var currentResizeModeIndex = 0
@@ -264,10 +260,14 @@ class PlayerActivity : AppCompatActivity() {
         renderEpgLoadingState()
 
         if (channel.logo.isNotBlank()) {
-            ivOsdLogo.load(channel.logo) {
-                crossfade(true)
-                placeholder(R.drawable.kuola_logo_emblem)
-                error(R.drawable.kuola_logo_emblem)
+            ivOsdLogo.setImageResource(R.drawable.kuola_logo_emblem)
+            lifecycleScope.launch {
+                val bitmap = withContext(Dispatchers.IO) {
+                    TlsHelper.fetchLogoBitmap(channel.logo)
+                }
+                if (bitmap != null && !isFinishing) {
+                    ivOsdLogo.setImageBitmap(bitmap)
+                }
             }
         } else {
             ivOsdLogo.setImageResource(R.drawable.kuola_logo_emblem)
@@ -348,7 +348,7 @@ class PlayerActivity : AppCompatActivity() {
 
             epgClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return null
-                val body = response.body?.string() ?: return null
+                val body = response.body()?.string() ?: return null
                 parseEpgResponse(body)
             }
         } catch (_: Exception) {
@@ -598,7 +598,7 @@ class PlayerActivity : AppCompatActivity() {
         val active = KuolaConfig.isFlagSecureEnabled(this)
         tvOsdSecure.text = if (active) "Aman: ON" else "Aman"
         ivOsdSecure.setColorFilter(
-            getColor(if (active) R.color.kuola_cyan else R.color.white)
+            ContextCompat.getColor(this, if (active) R.color.kuola_cyan else R.color.white)
         )
     }
 
@@ -759,17 +759,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun hideSystemBars() {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            window.attributes = window.attributes.apply {
-                layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            }
-        }
-        val controller = WindowInsetsControllerCompat(window, window.decorView)
-        controller.hide(WindowInsetsCompat.Type.systemBars())
-        controller.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        SystemUiCompat.hideSystemBars(window)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

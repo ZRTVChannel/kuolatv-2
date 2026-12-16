@@ -1,7 +1,12 @@
 package com.example
 
+import android.Manifest
 import android.app.AlertDialog
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
@@ -15,6 +20,8 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
 import com.example.util.KuolaConfig
@@ -22,19 +29,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
-import java.util.concurrent.TimeUnit
 
 object ApkUpdaterHelper {
 
+    private const val UPDATE_CHANNEL_ID = "kuola_tv_updates"
+    private const val UPDATE_NOTIFICATION_ID = 2026
+
     private val downloadClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .build()
+        TlsHelper.createOkHttpClient(connectTimeoutSec = 15, readTimeoutSec = 60)
     }
 
     fun showMaintenanceDialog(
@@ -65,7 +70,6 @@ object ApkUpdaterHelper {
 
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         dialog.setOnKeyListener { _, keyCode, _ ->
-            // Cegah tombol BACK menutup layar Maintenance
             keyCode == KeyEvent.KEYCODE_BACK
         }
 
@@ -156,12 +160,16 @@ object ApkUpdaterHelper {
             progressContainer.visibility = View.VISIBLE
             progressBar.progress = 0
             tvProgressText.text = "Menghubungkan ke server..."
+            notifyDownloadProgress(activity, 0, finished = false)
 
             downloadJob?.cancel()
             downloadJob = activity.lifecycleScope.launch {
                 val downloadedFile = downloadApkWithProgress(activity, apkUrl) { percent ->
                     progressBar.progress = percent
                     tvProgressText.text = "Mengunduh APK... $percent%"
+                    if (percent % 20 == 0 || percent == 100) {
+                        notifyDownloadProgress(activity, percent, finished = percent == 100)
+                    }
                 }
 
                 btnUpdateNow.isEnabled = true
@@ -208,13 +216,61 @@ object ApkUpdaterHelper {
         return dialog
     }
 
+    private fun ensureUpdateNotificationChannel(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                ?: return
+            if (nm.getNotificationChannel(UPDATE_CHANNEL_ID) == null) {
+                val channel = NotificationChannel(
+                    UPDATE_CHANNEL_ID,
+                    "Pembaruan KUOLA TV",
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = "Progres unduhan pembaruan aplikasi KUOLA TV"
+                }
+                nm.createNotificationChannel(channel)
+            }
+        }
+    }
+
+    private fun notifyDownloadProgress(context: Context, percent: Int, finished: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
+
+        try {
+            ensureUpdateNotificationChannel(context)
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                ?: return
+            val notification = NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_update_download)
+                .setContentTitle(if (finished) "Pembaruan KUOLA TV Siap" else "Mengunduh Pembaruan")
+                .setContentText(if (finished) "Membuka installer APK..." else "Progres $percent%")
+                .setProgress(100, percent, percent == 0 && !finished)
+                .setOngoing(!finished)
+                .setAutoCancel(finished)
+                .build()
+            nm.notify(UPDATE_NOTIFICATION_ID, notification)
+        } catch (_: Exception) {
+        }
+    }
+
     private suspend fun downloadApkWithProgress(
         activity: AppCompatActivity,
         apkUrl: String,
         onProgress: (Int) -> Unit
     ): File? = withContext(Dispatchers.IO) {
         try {
-            val updatesDir = File(activity.cacheDir, "updates").apply { mkdirs() }
+            val baseDir = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+                activity.externalCacheDir ?: activity.cacheDir
+            } else {
+                activity.cacheDir
+            }
+            val updatesDir = File(baseDir, "updates").apply { mkdirs() }
             val targetFile = File(updatesDir, "kuolatv_update.apk")
             if (targetFile.exists()) targetFile.delete()
 
@@ -227,7 +283,7 @@ object ApkUpdaterHelper {
 
             downloadClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@withContext null
-                val body = response.body ?: return@withContext null
+                val body = response.body() ?: return@withContext null
                 val totalBytes = body.contentLength()
                 var downloaded = 0L
                 var lastPercent = -1
@@ -251,6 +307,9 @@ object ApkUpdaterHelper {
                         }
                         output.flush()
                     }
+                }
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+                    targetFile.setReadable(true, false)
                 }
                 withContext(Dispatchers.Main) { onProgress(100) }
                 targetFile
@@ -287,15 +346,22 @@ object ApkUpdaterHelper {
                 }
             }
 
-            val uri = FileProvider.getUriForFile(
-                activity,
-                "${activity.packageName}.fileprovider",
-                apkFile
-            )
-            val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val installIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                val uri = FileProvider.getUriForFile(
+                    activity,
+                    "${activity.packageName}.fileprovider",
+                    apkFile
+                )
+                Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            } else {
+                Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(Uri.fromFile(apkFile), "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
             }
             activity.startActivity(installIntent)
         } catch (_: Exception) {

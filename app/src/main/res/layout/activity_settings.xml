@@ -6,8 +6,10 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_launcher_ambient"
-    android:paddingHorizontal="28dp"
-    android:paddingVertical="24dp">
+    android:paddingStart="28dp"
+    android:paddingEnd="28dp"
+    android:paddingTop="24dp"
+    android:paddingBottom="24dp">
 
     <!-- Top Header -->
     <LinearLayout

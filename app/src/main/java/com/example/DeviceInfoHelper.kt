@@ -29,31 +29,58 @@ object DeviceInfoHelper {
     }
 
     fun getNetworkSummary(context: Context): NetworkSummary {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val activeNetwork = cm.activeNetwork
-        val caps = if (activeNetwork != null) cm.getNetworkCapabilities(activeNetwork) else null
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return NetworkSummary(NetworkType.OFFLINE, "Tidak Ada Jaringan")
         val ip = getLocalIpAddress()
 
-        if (caps == null) {
-            return NetworkSummary(NetworkType.OFFLINE, "Tidak Ada Jaringan")
-        }
-
-        return when {
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> {
-                val suffix = if (ip != null) " • $ip" else ""
-                NetworkSummary(NetworkType.ETHERNET, "Ethernet LAN$suffix")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val activeNetwork = cm.activeNetwork
+            val caps = if (activeNetwork != null) cm.getNetworkCapabilities(activeNetwork) else null
+            if (caps == null) {
+                return NetworkSummary(NetworkType.OFFLINE, "Tidak Ada Jaringan")
             }
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> {
-                val ssid = getWifiSsid(context)
-                val detail = listOfNotNull(ssid, ip).joinToString(" • ")
-                val text = if (detail.isNotBlank()) "Wi-Fi ($detail)" else "Wi-Fi Terhubung"
-                NetworkSummary(NetworkType.WIFI, text)
+            return when {
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> {
+                    val suffix = if (ip != null) " • $ip" else ""
+                    NetworkSummary(NetworkType.ETHERNET, "Ethernet LAN$suffix")
+                }
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> {
+                    val ssid = getWifiSsid(context)
+                    val detail = listOfNotNull(ssid, ip).joinToString(" • ")
+                    val text = if (detail.isNotBlank()) "Wi-Fi ($detail)" else "Wi-Fi Terhubung"
+                    NetworkSummary(NetworkType.WIFI, text)
+                }
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> {
+                    val suffix = if (ip != null) " • $ip" else ""
+                    NetworkSummary(NetworkType.CELLULAR, "Seluler$suffix")
+                }
+                else -> NetworkSummary(NetworkType.OFFLINE, "Tidak Ada Jaringan")
             }
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> {
-                val suffix = if (ip != null) " • $ip" else ""
-                NetworkSummary(NetworkType.CELLULAR, "Seluler$suffix")
+        } else {
+            @Suppress("DEPRECATION")
+            val info = cm.activeNetworkInfo
+            @Suppress("DEPRECATION")
+            if (info == null || !info.isConnected) {
+                return NetworkSummary(NetworkType.OFFLINE, "Tidak Ada Jaringan")
             }
-            else -> NetworkSummary(NetworkType.OFFLINE, "Tidak Ada Jaringan")
+            @Suppress("DEPRECATION")
+            return when (info.type) {
+                ConnectivityManager.TYPE_ETHERNET -> {
+                    val suffix = if (ip != null) " • $ip" else ""
+                    NetworkSummary(NetworkType.ETHERNET, "Ethernet LAN$suffix")
+                }
+                ConnectivityManager.TYPE_WIFI -> {
+                    val ssid = getWifiSsid(context)
+                    val detail = listOfNotNull(ssid, ip).joinToString(" • ")
+                    val text = if (detail.isNotBlank()) "Wi-Fi ($detail)" else "Wi-Fi Terhubung"
+                    NetworkSummary(NetworkType.WIFI, text)
+                }
+                ConnectivityManager.TYPE_MOBILE -> {
+                    val suffix = if (ip != null) " • $ip" else ""
+                    NetworkSummary(NetworkType.CELLULAR, "Seluler$suffix")
+                }
+                else -> NetworkSummary(NetworkType.OFFLINE, "Tidak Ada Jaringan")
+            }
         }
     }
 
@@ -94,6 +121,9 @@ object DeviceInfoHelper {
     }
 
     fun getWidevineSecurityLevel(): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.JELLY_BEAN_MR2) {
+            return "Tidak Tersedia"
+        }
         var mediaDrm: MediaDrm? = null
         return try {
             if (!MediaDrm.isCryptoSchemeSupported(C.WIDEVINE_UUID)) {
@@ -107,7 +137,7 @@ object DeviceInfoHelper {
                 "L3" -> "Widevine L3 (SD / HD)"
                 else -> if (level.isNotBlank()) "Widevine $level" else "Tersedia"
             }
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             "Tidak Tersedia"
         } finally {
             try {
@@ -117,7 +147,7 @@ object DeviceInfoHelper {
                     @Suppress("DEPRECATION")
                     mediaDrm?.release()
                 }
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
             }
         }
     }

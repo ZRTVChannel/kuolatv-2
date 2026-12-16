@@ -4,10 +4,12 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
 import android.webkit.CookieManager
+import android.webkit.CookieSyncManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -21,11 +23,10 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updatePadding
 import com.example.model.ChannelData
 import com.example.util.KuolaConfig
@@ -79,19 +80,31 @@ class WebViewManagerActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun configureWebViewSecurityAndSettings() {
         // Matikan Chrome USB inspect / debugging demi keamanan anti-inspect & anti-sniff
-        WebView.setWebContentsDebuggingEnabled(false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+            WebView.setWebContentsDebuggingEnabled(false)
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
+            @Suppress("DEPRECATION")
+            CookieSyncManager.createInstance(applicationContext)
+        }
 
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
-        cookieManager.setAcceptThirdPartyCookies(webView, true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            cookieManager.setAcceptThirdPartyCookies(webView, true)
+        }
 
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
             databaseEnabled = true
             cacheMode = WebSettings.LOAD_DEFAULT
-            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-            mediaPlaybackRequiresUserGesture = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
+                mediaPlaybackRequiresUserGesture = false
+            }
             useWideViewPort = true
             loadWithOverviewMode = true
             setSupportZoom(false)
@@ -132,7 +145,7 @@ class WebViewManagerActivity : AppCompatActivity() {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                CookieManager.getInstance().flush()
+                flushCookies()
                 if (!hasMainFrameError) {
                     loadingOverlay.visibility = View.GONE
                     errorOverlay.visibility = View.GONE
@@ -140,6 +153,7 @@ class WebViewManagerActivity : AppCompatActivity() {
                 }
             }
 
+            @RequiresApi(Build.VERSION_CODES.M)
             override fun onReceivedError(
                 view: WebView?,
                 request: WebResourceRequest?,
@@ -147,56 +161,98 @@ class WebViewManagerActivity : AppCompatActivity() {
             ) {
                 super.onReceivedError(view, request, error)
                 if (request?.isForMainFrame == true) {
-                    hasMainFrameError = true
-                    loadingOverlay.visibility = View.GONE
-                    errorOverlay.visibility = View.VISIBLE
-                    tvErrorDetail.text = error?.description?.toString()
-                        ?: "Periksa koneksi internet Anda lalu coba lagi."
-                    btnRetry.requestFocus()
+                    showMainFrameError(error?.description?.toString())
                 }
             }
 
+            @Suppress("DEPRECATION")
+            override fun onReceivedError(
+                view: WebView?,
+                errorCode: Int,
+                description: String?,
+                failingUrl: String?
+            ) {
+                super.onReceivedError(view, errorCode, description, failingUrl)
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                    showMainFrameError(description)
+                }
+            }
+
+            @RequiresApi(Build.VERSION_CODES.N)
             override fun shouldOverrideUrlLoading(
                 view: WebView?,
                 request: WebResourceRequest?
             ): Boolean {
                 val uri = request?.url ?: return false
-                val urlString = uri.toString()
-                val scheme = uri.scheme?.lowercase() ?: ""
-                val host = uri.host?.lowercase() ?: ""
+                val hasHeader = request.requestHeaders?.containsKey(KuolaConfig.HEADER_APP_KEY) == true
+                return handleUrlNavigation(view, uri, hasHeader, request.isRedirect)
+            }
 
-                // Izinkan link Telegram (tg:// atau t.me) membuka aplikasi Telegram jika terpasang
-                if (scheme == "tg" || host == "t.me" || host == "telegram.me") {
-                    val opened = openTelegramApp(uri)
-                    if (opened) return true
-                    // Jika Telegram tidak terpasang, tetap tangani t.me di WebView (tanpa Chrome)
-                    if (scheme == "tg") {
-                        Toast.makeText(
-                            this@WebViewManagerActivity,
-                            "Aplikasi Telegram tidak terpasang di perangkat ini.",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        return true
-                    }
-                    return false
-                }
+            @Suppress("DEPRECATION")
+            override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                if (url.isNullOrBlank()) return false
+                return handleUrlNavigation(view, Uri.parse(url), hasHeader = false, isRedirect = false)
+            }
+        }
+    }
 
-                // Dilarang membuka Chrome atau browser eksternal.
-                // Pertahankan semua navigasi HTTP/HTTPS di dalam WebView internal.
-                if (scheme == "http" || scheme == "https") {
-                    val isKuolaHost = host == "streamdreamtv.serv00.net" ||
-                        host == "meow.kuolatvapi.workers.dev"
-                    val hasHeader = request.requestHeaders?.containsKey(KuolaConfig.HEADER_APP_KEY) == true
-                    if (isKuolaHost && !hasHeader && !request.isRedirect) {
-                        view?.loadUrl(urlString, KuolaConfig.getCustomHeaders())
-                        return true
-                    }
-                    return false
-                }
+    private fun showMainFrameError(description: String?) {
+        hasMainFrameError = true
+        loadingOverlay.visibility = View.GONE
+        errorOverlay.visibility = View.VISIBLE
+        tvErrorDetail.text = description?.takeIf { it.isNotBlank() }
+            ?: "Periksa koneksi internet Anda lalu coba lagi."
+        btnRetry.requestFocus()
+    }
 
-                // Blokir scheme eksternal lain yang tidak dikenali agar tidak memicu browser eksternal
+    private fun handleUrlNavigation(
+        view: WebView?,
+        uri: Uri,
+        hasHeader: Boolean,
+        isRedirect: Boolean
+    ): Boolean {
+        val urlString = uri.toString()
+        val scheme = uri.scheme?.lowercase() ?: ""
+        val host = uri.host?.lowercase() ?: ""
+
+        // Izinkan link Telegram (tg:// atau t.me) membuka aplikasi Telegram jika terpasang
+        if (scheme == "tg" || host == "t.me" || host == "telegram.me") {
+            val opened = openTelegramApp(uri)
+            if (opened) return true
+            if (scheme == "tg") {
+                Toast.makeText(
+                    this@WebViewManagerActivity,
+                    "Aplikasi Telegram tidak terpasang di perangkat ini.",
+                    Toast.LENGTH_SHORT
+                ).show()
                 return true
             }
+            return false
+        }
+
+        // Pertahankan semua navigasi HTTP/HTTPS di dalam WebView internal (tanpa Chrome).
+        if (scheme == "http" || scheme == "https") {
+            val isKuolaHost = host == "streamdreamtv.serv00.net" ||
+                host == "meow.kuolatvapi.workers.dev"
+            if (isKuolaHost && !hasHeader && !isRedirect) {
+                view?.loadUrl(urlString, KuolaConfig.getCustomHeaders())
+                return true
+            }
+            return false
+        }
+
+        return true
+    }
+
+    private fun flushCookies() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                CookieManager.getInstance().flush()
+            } else {
+                @Suppress("DEPRECATION")
+                CookieSyncManager.getInstance().sync()
+            }
+        } catch (_: Exception) {
         }
     }
 
@@ -290,11 +346,7 @@ class WebViewManagerActivity : AppCompatActivity() {
     }
 
     private fun hideSystemBars() {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        val controller = WindowInsetsControllerCompat(window, window.decorView)
-        controller.hide(WindowInsetsCompat.Type.systemBars())
-        controller.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        SystemUiCompat.hideSystemBars(window)
     }
 
     override fun onResume() {
@@ -305,7 +357,7 @@ class WebViewManagerActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
-        CookieManager.getInstance().flush()
+        flushCookies()
         webView.onPause()
         super.onPause()
     }

@@ -100,7 +100,8 @@
                 android:background="@drawable/selector_focus_button_pill"
                 android:focusable="true"
                 android:fontFamily="@font/space_grotesk"
-                android:paddingHorizontal="24dp"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
                 android:text="@string/webview_retry"
                 android:textColor="@color/white" />
 
@@ -111,7 +112,8 @@
                 android:background="@drawable/selector_focus_button_pill"
                 android:focusable="true"
                 android:fontFamily="@font/space_grotesk"
-                android:paddingHorizontal="24dp"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
                 android:text="@string/webview_back_launcher"
                 android:textColor="@color/kuola_text_primary" />
         </LinearLayout>

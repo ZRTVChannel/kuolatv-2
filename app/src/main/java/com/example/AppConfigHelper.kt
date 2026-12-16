@@ -3,11 +3,9 @@ package com.example
 import com.example.util.KuolaConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.Serializable
-import java.util.concurrent.TimeUnit
 
 data class AppConfig(
     val ok: Boolean = false,
@@ -34,11 +32,11 @@ data class AppConfig(
 object AppConfigHelper {
 
     private val client by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(3, TimeUnit.SECONDS)
-            .readTimeout(3, TimeUnit.SECONDS)
-            .callTimeout(3, TimeUnit.SECONDS)
-            .build()
+        TlsHelper.createOkHttpClient(
+            connectTimeoutSec = 3,
+            readTimeoutSec = 3,
+            callTimeoutSec = 4
+        )
     }
 
     suspend fun fetchAppConfig(): AppConfig? = withContext(Dispatchers.IO) {
@@ -53,7 +51,7 @@ object AppConfigHelper {
 
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@withContext null
-                val body = response.body?.string() ?: return@withContext null
+                val body = response.body()?.string() ?: return@withContext null
                 parseConfigJson(body)
             }
         } catch (_: Exception) {

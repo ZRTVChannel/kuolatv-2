@@ -1,8 +1,10 @@
 package com.example
 
 import android.app.AlertDialog
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
@@ -21,10 +23,9 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -86,6 +87,7 @@ class LauncherActivity : AppCompatActivity() {
 
     private var connectivityManager: ConnectivityManager? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var connectivityReceiver: BroadcastReceiver? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -392,8 +394,12 @@ class LauncherActivity : AppCompatActivity() {
 
     private fun launchInstalledApp(app: InstalledAppInfo) {
         val pm = packageManager
-        val launchIntent = pm.getLeanbackLaunchIntentForPackage(app.packageName)
-            ?: pm.getLaunchIntentForPackage(app.packageName)
+        val launchIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            pm.getLeanbackLaunchIntentForPackage(app.packageName)
+                ?: pm.getLaunchIntentForPackage(app.packageName)
+        } else {
+            pm.getLaunchIntentForPackage(app.packageName)
+        }
         if (launchIntent != null) {
             launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(launchIntent)
@@ -403,32 +409,52 @@ class LauncherActivity : AppCompatActivity() {
     }
 
     private fun setupNetworkObserver() {
-        connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         updateNetworkUi()
 
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                runOnUiThread { updateNetworkUi() }
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    runOnUiThread { updateNetworkUi() }
+                }
 
-            override fun onLost(network: Network) {
-                runOnUiThread { updateNetworkUi() }
-            }
+                override fun onLost(network: Network) {
+                    runOnUiThread { updateNetworkUi() }
+                }
 
-            override fun onCapabilitiesChanged(
-                network: Network,
-                networkCapabilities: NetworkCapabilities
-            ) {
-                runOnUiThread { updateNetworkUi() }
+                override fun onCapabilitiesChanged(
+                    network: Network,
+                    networkCapabilities: NetworkCapabilities
+                ) {
+                    runOnUiThread { updateNetworkUi() }
+                }
             }
-        }
-        networkCallback = callback
-        try {
-            val request = NetworkRequest.Builder()
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .build()
-            connectivityManager?.registerNetworkCallback(request, callback)
-        } catch (_: Exception) {
+            networkCallback = callback
+            try {
+                val request = NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build()
+                connectivityManager?.registerNetworkCallback(request, callback)
+            } catch (_: Exception) {
+            }
+        } else {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) {
+                    updateNetworkUi()
+                }
+            }
+            connectivityReceiver = receiver
+            try {
+                @Suppress("DEPRECATION")
+                val filter = IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION)
+                ContextCompat.registerReceiver(
+                    this,
+                    receiver,
+                    filter,
+                    ContextCompat.RECEIVER_NOT_EXPORTED
+                )
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -465,11 +491,7 @@ class LauncherActivity : AppCompatActivity() {
     }
 
     private fun hideSystemBars() {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        val controller = WindowInsetsControllerCompat(window, window.decorView)
-        controller.hide(WindowInsetsCompat.Type.systemBars())
-        controller.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        SystemUiCompat.hideSystemBars(window)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
@@ -503,9 +525,17 @@ class LauncherActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         activeBlockingDialog?.dismiss()
-        networkCallback?.let {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            networkCallback?.let {
+                try {
+                    connectivityManager?.unregisterNetworkCallback(it)
+                } catch (_: Exception) {
+                }
+            }
+        }
+        connectivityReceiver?.let {
             try {
-                connectivityManager?.unregisterNetworkCallback(it)
+                unregisterReceiver(it)
             } catch (_: Exception) {
             }
         }

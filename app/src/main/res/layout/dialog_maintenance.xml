@@ -45,8 +45,10 @@
         android:layout_marginTop="12dp"
         android:background="@drawable/bg_status_pill"
         android:fontFamily="@font/jetbrains_mono"
-        android:paddingHorizontal="14dp"
-        android:paddingVertical="6dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
         android:textColor="@color/kuola_orange"
         android:textSize="12sp"
         tools:text="Estimasi Selesai: 15 Menit" />

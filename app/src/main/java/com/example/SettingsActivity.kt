@@ -1,11 +1,13 @@
 package com.example
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
 import android.webkit.CookieManager
+import android.webkit.CookieSyncManager
 import android.webkit.WebStorage
 import android.widget.Button
 import android.widget.ImageButton
@@ -13,10 +15,9 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import com.example.util.KuolaConfig
@@ -227,7 +228,10 @@ class SettingsActivity : AppCompatActivity() {
             val (ok, msg) = KuolaConfig.checkBackendHealth()
             tvApiServerStatus.text = "API Backend (${KuolaConfig.API_BASE_URL}): $msg"
             tvApiServerStatus.setTextColor(
-                getColor(if (ok) R.color.kuola_green else R.color.kuola_orange)
+                ContextCompat.getColor(
+                    this@SettingsActivity,
+                    if (ok) R.color.kuola_green else R.color.kuola_orange
+                )
             )
         }
     }
@@ -264,8 +268,16 @@ class SettingsActivity : AppCompatActivity() {
     private fun resetLoginSession() {
         try {
             WebStorage.getInstance().deleteAllData()
-            CookieManager.getInstance().removeAllCookies {
-                CookieManager.getInstance().flush()
+            val cm = CookieManager.getInstance()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                cm.removeAllCookies {
+                    cm.flush()
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                cm.removeAllCookie()
+                @Suppress("DEPRECATION")
+                CookieSyncManager.getInstance().sync()
             }
             cacheDir?.deleteRecursively()
             Toast.makeText(
@@ -307,11 +319,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun hideSystemBars() {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        val controller = WindowInsetsControllerCompat(window, window.decorView)
-        controller.hide(WindowInsetsCompat.Type.systemBars())
-        controller.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        SystemUiCompat.hideSystemBars(window)
     }
 
     override fun onResume() {
